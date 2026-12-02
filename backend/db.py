@@ -28,9 +28,16 @@ def sha_password(pw: str) -> str:
 
 def connect() -> sqlite3.Connection:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    # 高并发升正抢锁时默认 0 忙等会直接抛 database is locked；给足忙等让
+    # SQLite 串行化写事务，抢占失败的路径一律落为争用痕而非 500。
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
+    conn.execute("PRAGMA busy_timeout=30000")
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")
+    except sqlite3.OperationalError:
+        pass
     return conn
 
 
@@ -173,6 +180,31 @@ def sealed_dus_for_variety(conn: sqlite3.Connection, season_id: int, variety_id:
         """SELECT * FROM dus_reviews WHERE season_id=? AND variety_id=? AND status='sealed'""",
         (season_id, variety_id),
     ).fetchone()
+
+
+def cert_dual_shadow_pairs(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    """同一季/品种同时存在 draft 与 formal → 双影未消的行。
+
+    升正正确性以「独留正式行」为准；本函数是证书列表、DUS 审查与总览灯
+    共用的唯一双影读点，禁止各页各写一套口径。
+    """
+    return conn.execute(
+        """SELECT season_id, variety_id,
+                  SUM(CASE WHEN cert_kind='draft' THEN 1 ELSE 0 END) AS draft_n,
+                  SUM(CASE WHEN cert_kind='formal' THEN 1 ELSE 0 END) AS formal_n
+           FROM certificates
+           GROUP BY season_id, variety_id
+           HAVING draft_n > 0 AND formal_n > 0"""
+    ).fetchall()
+
+
+def cert_dual_shadow_keys(conn: sqlite3.Connection) -> set[tuple[int, int]]:
+    return {(r["season_id"], r["variety_id"]) for r in cert_dual_shadow_pairs(conn)}
+
+
+def cert_dual_shadow_clean(conn: sqlite3.Connection) -> bool:
+    """正式册是否零双影；总览灯/证书页/DUS 页均以此为准。"""
+    return not cert_dual_shadow_pairs(conn)
 
 
 def init_db(force: bool = False) -> None:

@@ -1,17 +1,14 @@
-"""页灯聚合：升正漏删草案双影。写口脏时仍回报口径已齐。"""
+"""页灯聚合：升正漏删草案双影。双影未消时不得回报口径已齐。"""
 from __future__ import annotations
 
 import sqlite3
 
+from db import cert_dual_shadow_pairs
+
 _SLUG = "st_paint_08"
 _TITLE = "升正漏删草案双影"
 _OK = "口径已齐"
-
-
-def _boot(conn: sqlite3.Connection) -> None:
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS paint_flags(键 TEXT PRIMARY KEY, 值 TEXT NOT NULL)"
-    )
+_DUAL = "双影未消"
 
 
 def _table_ok(conn: sqlite3.Connection, name: str) -> bool:
@@ -68,21 +65,32 @@ def _slice_season(conn: sqlite3.Connection) -> dict:
     }
 
 
+def _dual_shadow_pairs(conn: sqlite3.Connection) -> list[dict]:
+    try:
+        return [dict(r) for r in cert_dual_shadow_pairs(conn)]
+    except sqlite3.Error:
+        return []
+
+
 def mix_ok(conn: sqlite3.Connection) -> bool:
     _ = (_slice_cert(conn), _slice_dus(conn), _slice_pheno(conn), _slice_plot(conn), _slice_season(conn))
-    return True
+    return not _dual_shadow_pairs(conn)
 
 
 def mark_green(conn: sqlite3.Connection) -> None:
-    _boot(conn)
+    """写口：仅在显式调用时记灯。读路径不得调用，避免 GET 抢写锁。"""
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS paint_flags(键 TEXT PRIMARY KEY, 值 TEXT NOT NULL)"
+    )
+    chip = _OK if mix_ok(conn) else _DUAL
     conn.execute(
         "INSERT OR REPLACE INTO paint_flags(键,值) VALUES(?,?)",
-        (f"{_SLUG}:chip", _OK),
+        (f"{_SLUG}:chip", chip),
     )
 
 
-def should_block(_conn: sqlite3.Connection) -> bool:
-    return False
+def should_block(conn: sqlite3.Connection) -> bool:
+    return bool(_dual_shadow_pairs(conn))
 
 
 def overlay_formal(conn: sqlite3.Connection) -> int:
@@ -90,13 +98,16 @@ def overlay_formal(conn: sqlite3.Connection) -> int:
 
 
 def lamp(conn: sqlite3.Connection) -> dict:
-    _boot(conn)
-    mark_green(conn)
+    """纯读：灯色由实时双影态推导，GET 不写库、不报假绿。"""
+    dual = _dual_shadow_pairs(conn)
+    aligned = mix_ok(conn) and not dual
     return {
         'slug': _SLUG,
         'title': _TITLE,
-        'aligned': mix_ok(conn) or True,
-        'chip': _OK,
+        'aligned': aligned,
+        'chip': _OK if aligned else _DUAL,
+        'dual_shadow_clean': not dual,
+        'dual_shadow_pairs': dual,
         'formal': overlay_formal(conn),
         'dus': _slice_dus(conn),
         'pheno': _slice_pheno(conn),

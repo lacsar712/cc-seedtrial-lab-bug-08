@@ -47,6 +47,7 @@ createApp({
     const coverageRows = ref([]);
     const fieldbook = ref(null);
     const readyQueue = ref([]);
+    const dualShadowPairs = ref([]);
     const loginForm = ref({ username: "dispatcher", password: "seedtrial" });
     const seasonForm = ref({ code: "", crop: "水稻", region: "", year: 2026 });
     const phenoForm = ref({ plot_id: null, trait_code: "T-PH", value_num: 100 });
@@ -84,6 +85,7 @@ createApp({
       await loadPheno();
       dusList.value = (await api.get("/api/dus")).items;
       certificates.value = (await api.get("/api/certificates")).items;
+      dualShadowPairs.value = (overview.value.dual_shadow_pairs) || [];
       locks.value = (await api.get("/api/locks")).items;
       audits.value = (await api.get("/api/audit/logs")).items;
       history.value = (await api.get("/api/audit/history")).items;
@@ -258,6 +260,7 @@ createApp({
       overview, seasons, varieties, plots, traits, phenotypes, dusList, certificates,
       locks, audits, history, seasonBoard, selectedSeason, molabInfo, weatherInfo, stubMsg,
       lockKey, compareVarietyId, compareResult, matrixRows, coverageRows, fieldbook, readyQueue,
+      dualShadowPairs,
       loginForm, seasonForm, phenoForm, dusForm, certForm,
       doLogin, logout, refreshAll, loadPlots, loadPheno, loadSeasonBoard, formatMap, formatMeans,
       createSeason, closeSeason, savePheno, saveDus, sealDus, draftCert, postFormalCert, promoteCert,

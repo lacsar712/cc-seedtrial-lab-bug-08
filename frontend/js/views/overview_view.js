@@ -8,7 +8,20 @@ export const overviewView = `
     <div class="card"><div class="k">DUS已封</div><div class="v">{{ overview.dus_sealed }}</div></div>
     <div class="card"><div class="k">正式证</div><div class="v">{{ overview.certs_formal }}</div></div>
     <div class="card"><div class="k">草案证</div><div class="v">{{ overview.certs_draft }}</div></div>
-    <div class="card"><div class="k">{{ overview.paint_title || "口径灯" }}</div><div class="v">{{ (overview.paint_chip && overview.paint_chip.chip) || "—" }}</div></div>
+    <div class="card"><div class="k">{{ overview.paint_title || "口径灯" }}</div>
+      <div class="v" :class="overview.dual_shadow_clean ? '' : 'bad-lamp'">
+        {{ (overview.paint_chip && overview.paint_chip.chip) || "—" }}
+      </div>
+    </div>
+  </div>
+  <div class="panel" v-if="dualShadowPairs && dualShadowPairs.length">
+    <h3>双影未净：升正漏删草案残留</h3>
+    <p class="hint">正式册仍有草案与正式并存的季·品种，口径灯不得报「口径已齐」。</p>
+    <ul class="plain-list">
+      <li v-for="p in dualShadowPairs" :key="p.season_id + '-' + p.variety_id">
+        季 {{ p.season_id }} · 品种 {{ p.variety_id }} — 草案 {{ p.draft_n }} / 正式 {{ p.formal_n }}
+      </li>
+    </ul>
   </div>
   <div class="panel">
     <h3>当前试验季看板</h3>

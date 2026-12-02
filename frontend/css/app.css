@@ -49,6 +49,8 @@ input, select, textarea { background: var(--bg1); border: 1px solid var(--line);
 .pill.ok { color: var(--accent); border-color: #4f945c; }
 .pill.warn { color: var(--accent2); }
 .pill.bad { color: var(--danger); }
+.card .v.bad-lamp { color: var(--danger); }
+tr.contention td { background: rgba(212,106,106,.06); }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .75rem; margin-bottom: 1rem; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .85rem 1rem; }
 .card .k { color: var(--muted); font-size: .75rem; }

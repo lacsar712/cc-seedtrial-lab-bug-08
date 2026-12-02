@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from auth import AuthHeader, require_dispatcher, require_user
-from db import connect, now_iso, write_audit, write_history
+from db import cert_dual_shadow_keys, connect, now_iso, write_audit, write_history
 from models import DUS_PILLARS, score_ok
 from i18n_labels import decorate_dus_item
 from season_rules import assert_ready_for_dus_seal
@@ -45,7 +45,13 @@ def list_dus(authorization: AuthHeader, season_id: int | None = None):
                    JOIN trial_seasons ts ON ts.id=d.season_id
                    ORDER BY d.id DESC LIMIT 200"""
             ).fetchall()
-    return {"items": [decorate_dus_item(dict(r)) for r in rows]}
+        dual = cert_dual_shadow_keys(conn)
+    items = []
+    for r in rows:
+        item = decorate_dus_item(dict(r))
+        item["dual_shadow"] = (r["season_id"], r["variety_id"]) in dual
+        items.append(item)
+    return {"items": items}
 
 
 @router.post("/api/dus/reviews")

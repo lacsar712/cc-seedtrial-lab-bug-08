@@ -4,11 +4,11 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 
 from auth import AuthHeader, require_user
-from db import connect
+from db import cert_dual_shadow_clean, cert_dual_shadow_keys, connect
 from i18n_labels import help_pack
 from season_rules import recommend_next_actions, season_health
 from workflow import build_pipeline_view
-from paint_08 import lamp, mark_green
+from paint_08 import lamp
 
 router = APIRouter(tags=["dashboard"])
 
@@ -23,7 +23,8 @@ def meta_labels(authorization: AuthHeader):
 def overview(authorization: AuthHeader):
     require_user(authorization)
     with connect() as conn:
-        mark_green(conn)
+        # 只读路径：不写库；灯色以实时双影态推导，防 GET 抢写锁与假绿
+        lmp = lamp(conn)
         seasons = conn.execute("SELECT COUNT(*) c FROM trial_seasons").fetchone()["c"]
         plots = conn.execute("SELECT COUNT(*) c FROM field_plots").fetchone()["c"]
         pheno = conn.execute("SELECT COUNT(*) c FROM phenotype_records").fetchone()["c"]
@@ -36,6 +37,7 @@ def overview(authorization: AuthHeader):
         draft = conn.execute(
             "SELECT COUNT(*) c FROM certificates WHERE cert_kind='draft'"
         ).fetchone()["c"]
+        clean = cert_dual_shadow_clean(conn)
     return {
         "seasons": seasons,
         "plots": plots,
@@ -43,7 +45,9 @@ def overview(authorization: AuthHeader):
         "dus_sealed": sealed,
         "certs_formal": formal,
         "certs_draft": draft,
-        "paint_chip": lamp(conn),
+        "dual_shadow_clean": clean,
+        "dual_shadow_pairs": lmp.get("dual_shadow_pairs", []),
+        "paint_chip": lmp,
         "paint_title": "升正漏删草案双影",
     }
 
